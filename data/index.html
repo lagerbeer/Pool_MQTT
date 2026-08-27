@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MatrixMQTT — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #111118;
+            --surface2: #18181f;
+            --border: #1e1e2a;
+            --border2: #2a2a38;
+            --accent: #00e5ff;
+            --accent2: #7b61ff;
+            --accent3: #ff6b6b;
+            --text: #e8e8f0;
+            --text-muted: #6b6b85;
+            --text-dim: #3a3a50;
+            --green: #00ff88;
+            --yellow: #ffd700;
+            --red: #ff4455;
+            --glow: 0 0 20px rgba(0,229,255,0.15);
+            --glow-strong: 0 0 40px rgba(0,229,255,0.25);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ─── HEADER ─── */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(10,10,15,0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px;
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 3px;
+            opacity: 0.9;
+        }
+
+        .logo-dot {
+            border-radius: 2px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .logo-dot:nth-child(odd) { background: var(--accent); }
+        .logo-dot:nth-child(even) { background: var(--accent2); }
+        .logo-dot:nth-child(5) { background: var(--green); }
+
+        @keyframes pulse {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .logo-dot:nth-child(2) { animation-delay: 0.2s; }
+        .logo-dot:nth-child(3) { animation-delay: 0.4s; }
+        .logo-dot:nth-child(4) { animation-delay: 0.6s; }
+        .logo-dot:nth-child(5) { animation-delay: 0.8s; }
+        .logo-dot:nth-child(6) { animation-delay: 1.0s; }
+        .logo-dot:nth-child(7) { animation-delay: 1.2s; }
+        .logo-dot:nth-child(8) { animation-delay: 1.4s; }
+        .logo-dot:nth-child(9) { animation-delay: 1.6s; }
+
+        .logo-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--text);
+        }
+
+        .logo-text span { color: var(--accent); }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Status pill */
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.05em;
+            border: 1px solid;
+            transition: all 0.3s;
+        }
+
+        .status-pill.connected {
+            background: rgba(0,255,136,0.08);
+            border-color: rgba(0,255,136,0.3);
+            color: var(--green);
+        }
+
+        .status-pill.disconnected {
+            background: rgba(255,68,85,0.08);
+            border-color: rgba(255,68,85,0.3);
+            color: var(--red);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+
+        /* Unit toggle */
+        .unit-toggle {
+            display: flex;
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .unit-btn {
+            padding: 7px 14px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .unit-btn.active {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .unit-btn:hover:not(.active) {
+            color: var(--text);
+            background: var(--border);
+        }
+
+        /* Reload button */
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            box-shadow: var(--glow);
+        }
+
+        .icon-btn.spinning svg { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ─── MAIN LAYOUT ─── */
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 32px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ─── SECTION HEADER ─── */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ─── STATS BAR ─── */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 40px;
+        }
+
+        .stat-item {
+            background: var(--surface);
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-value {
+            font-size: 26px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent);
+            line-height: 1;
+        }
+
+        .stat-value.green { color: var(--green); }
+        .stat-value.yellow { color: var(--yellow); }
+
+        /* ─── PAGES GRID ─── */
+        .pages-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        /* ─── PAGE CARD ─── */
+        .page-card {
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: border-color 0.3s, transform 0.2s;
+            animation: cardIn 0.4s ease both;
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-card:hover {
+            border-color: var(--accent2);
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-header::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(123,97,255,0.08), transparent);
+            pointer-events: none;
+        }
+
+        .card-page-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .card-page-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .card-page-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .meta-badge {
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .meta-sep { color: var(--text-dim); font-size: 10px; }
+
+        .card-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .card-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            border: 1px solid var(--border2);
+            background: var(--surface2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .card-btn:hover { color: var(--text); border-color: var(--border2); background: var(--border); }
+        .card-btn.danger:hover { color: var(--red); border-color: rgba(255,68,85,0.3); background: rgba(255,68,85,0.08); }
+
+        /* ─── TOPIC LIST ─── */
+        .card-body { padding: 12px; }
+
+        .topic-item {
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface2);
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .topic-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: var(--accent2);
+            border-radius: 0 2px 2px 0;
+        }
+
+        .topic-item:hover {
+            border-color: var(--border2);
+            background: var(--border);
+        }
+
+        .topic-info { flex: 1; min-width: 0; }
+
+        .topic-name {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text);
+            margin-bottom: 2px;
+        }
+
+        .topic-path {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .topic-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .topic-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: -0.02em;
+        }
+
+        .topic-value.no-data {
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .topic-unit-badge {
+            font-size: 9px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-muted);
+            background: var(--border2);
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+
+        .topic-actions {
+            display: flex;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .topic-item:hover .topic-actions { opacity: 1; }
+
+        .topic-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 5px;
+            border: none;
+            background: var(--border2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            transition: all 0.2s;
+        }
+
+        .topic-btn:hover { background: var(--border); color: var(--text); }
+        .topic-btn.danger:hover { background: rgba(255,68,85,0.2); color: var(--red); }
+
+        /* Add topic button */
+        .add-topic-btn {
+            width: 100%;
+            padding: 10px;
+            background: transparent;
+            border: 1px dashed var(--border2);
+            border-radius: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            font-family: 'Space Grotesk', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.2s;
+            margin-top: 4px;
+        }
+
+        .add-topic-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(0,229,255,0.04);
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 24px 16px;
+            color: var(--text-dim);
+            font-size: 12px;
+        }
+
+        /* ─── ADD PAGE CARD ─── */
+        .add-page-card {
+            border: 1px dashed var(--border2);
+            border-radius: 16px;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 160px;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .add-page-card:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(0,229,255,0.04);
+            box-shadow: var(--glow);
+        }
+
+        .add-page-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.2s;
+        }
+
+        .add-page-card:hover .add-page-icon {
+            background: rgba(0,229,255,0.08);
+            border-color: rgba(0,229,255,0.3);
+        }
+
+        /* ─── MODAL ─── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.visible { display: flex; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border2);
+            border-radius: 20px;
+            width: 440px;
+            max-width: 95vw;
+            overflow: hidden;
+            animation: modalIn 0.25s cubic-bezier(0.34,1.56,0.64,1) both;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-header {
+            padding: 24px 28px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover { color: var(--text); border-color: var(--border2); }
+
+        .modal-body { padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 7px; }
+
+        .form-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .form-input, .form-select {
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 14px;
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0,229,255,0.08);
+        }
+
+        .form-input::placeholder { color: var(--text-dim); }
+
+        .form-select option { background: var(--surface2); }
+
+        .form-input.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+        .modal-footer {
+            padding: 20px 28px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 22px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-ghost {
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            color: var(--text-muted);
+        }
+
+        .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+
+        .btn-primary {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover {
+            background: #33ebff;
+            box-shadow: var(--glow-strong);
+        }
+
+        /* ─── TOAST ─── */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            background: var(--surface2);
+            border: 1px solid var(--border2);
+            border-radius: 10px;
+            padding: 12px 18px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: toastIn 0.3s ease;
+            min-width: 220px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .toast.success { border-color: rgba(0,255,136,0.3); }
+        .toast.success::before { content: '✓'; color: var(--green); font-weight: 700; }
+        .toast.error { border-color: rgba(255,68,85,0.3); }
+        .toast.error::before { content: '✗'; color: var(--red); font-weight: 700; }
+
+        /* ─── RESPONSIVE ─── */
+        @media (max-width: 640px) {
+            main { padding: 24px 16px; }
+            header { padding: 0 16px; }
+            .logo-text { display: none; }
+            .pages-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">
+                <div class="logo-dot"></div><div class="logo-dot"></div><div class="logo-dot"></div>
+                <div class="logo-dot"></div><div class="logo-dot"></div><div class="logo-dot"></div>
+                <div class="logo-dot"></div><div class="logo-dot"></div><div class="logo-dot"></div>
+            </div>
+            <span class="logo-text">MATRIX<span>MQTT</span></span>
+        </div>
+        <div class="header-right">
+            <div class="status-pill connected" id="statusPill">
+                <div class="status-dot"></div>
+                <span id="statusText">Connected</span>
+            </div>
+            <div class="unit-toggle">
+                <button class="unit-btn" id="unitC" onclick="setUnit('C')">°C</button>
+                <button class="unit-btn" id="unitF" onclick="setUnit('F')">°F</button>
+            </div>
+            <button class="icon-btn" id="reloadBtn" onclick="reloadConfig()" title="Reload config">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- Main -->
+<main>
+    <!-- Stats Bar -->
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-item">
+            <span class="stat-label">Pages</span>
+            <span class="stat-value" id="statPages">—</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Topics</span>
+            <span class="stat-value yellow" id="statTopics">—</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">MQTT</span>
+            <span class="stat-value green" id="statMqtt">—</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">IP</span>
+            <span class="stat-value" id="statIp" style="font-size:14px; padding-top:6px">—</span>
+        </div>
+    </div>
+
+    <!-- Pages -->
+    <div class="section-header">
+        <span class="section-title">Display Pages</span>
+    </div>
+
+    <div class="pages-grid" id="pagesGrid">
+        <!-- Populated by JS -->
+    </div>
+</main>
+
+<!-- Page Modal -->
+<div class="modal-overlay" id="pageModal">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="modal-title" id="pageModalTitle">New Page</span>
+            <button class="modal-close" onclick="closePageModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="pageId">
+            <div class="form-group">
+                <label class="form-label">Page Name</label>
+                <input type="text" class="form-input" id="pageName" placeholder="e.g. Pool Temps">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Display Duration (ms)</label>
+                <input type="number" class="form-input" id="pageDisplayTime" value="5000" min="1000" step="500">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closePageModal()">Cancel</button>
+            <button class="btn btn-primary" onclick="savePage()">Save Page</button>
+        </div>
+    </div>
+</div>
+
+<!-- Topic Modal -->
+<div class="modal-overlay" id="topicModal">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="modal-title" id="topicModalTitle">Add Topic</span>
+            <button class="modal-close" onclick="closeTopicModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="topicPageId">
+            <input type="hidden" id="topicId">
+            <div class="form-group">
+                <label class="form-label">Display Name</label>
+                <input type="text" class="form-input" id="topicName" placeholder="Pool Temp 1">
+            </div>
+            <div class="form-group">
+                <label class="form-label">MQTT Topic Path</label>
+                <input type="text" class="form-input mono" id="topicPath" placeholder="sensor/pool_temp/state">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Input Unit</label>
+                <select class="form-select" id="topicUnit">
+                    <option value="C">Celsius (°C)</option>
+                    <option value="F">Fahrenheit (°F)</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeTopicModal()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveTopic()">Save Topic</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+    let currentUseFahrenheit = true;
+    let pagesData = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadSettings().then(() => loadPages());
+        checkStatus();
+        setInterval(checkStatus, 8000);
+        setInterval(loadPages, 6000);
+    });
+
+    // ─── Data Loading ───
+    async function loadPages() {
+        try {
+            const res = await fetch('/api/pages');
+            pagesData = await res.json();
+            renderPages(pagesData);
+            updateStats();
+        } catch (e) { console.error(e); }
+    }
+
+    async function loadSettings() {
+        try {
+            const res = await fetch('/api/settings');
+            const s = await res.json();
+            currentUseFahrenheit = s.useFahrenheit;
+            updateUnitUI();
+        } catch (e) { console.error(e); }
+    }
+
+    async function checkStatus() {
+        try {
+            const res = await fetch('/api/status');
+            const s = await res.json();
+            const pill = document.getElementById('statusPill');
+            const text = document.getElementById('statusText');
+            const mqttEl = document.getElementById('statMqtt');
+            const ipEl = document.getElementById('statIp');
+
+            if (s.connected) {
+                pill.className = 'status-pill connected';
+                text.textContent = 'Connected';
+                if (mqttEl) { mqttEl.textContent = 'OK'; mqttEl.style.color = 'var(--green)'; }
+            } else {
+                pill.className = 'status-pill disconnected';
+                text.textContent = 'Disconnected';
+                if (mqttEl) { mqttEl.textContent = 'ERR'; mqttEl.style.color = 'var(--red)'; }
+            }
+
+            if (ipEl) ipEl.textContent = s.ip || '—';
+        } catch (e) {
+            const pill = document.getElementById('statusPill');
+            pill.className = 'status-pill disconnected';
+            document.getElementById('statusText').textContent = 'Offline';
+        }
+    }
+
+    function updateStats() {
+        const totalTopics = pagesData.reduce((a, p) => a + p.topics.length, 0);
+        const pEl = document.getElementById('statPages');
+        const tEl = document.getElementById('statTopics');
+        if (pEl) pEl.textContent = pagesData.length;
+        if (tEl) tEl.textContent = totalTopics;
+    }
+
+    function updateUnitUI() {
+        const c = document.getElementById('unitC');
+        const f = document.getElementById('unitF');
+        c.classList.toggle('active', !currentUseFahrenheit);
+        f.classList.toggle('active', currentUseFahrenheit);
+    }
+
+    // ─── Render ───
+    function renderPages(pages) {
+        const grid = document.getElementById('pagesGrid');
+        grid.innerHTML = '';
+
+        pages.forEach((page, i) => {
+            const card = document.createElement('div');
+            card.className = 'page-card';
+            card.style.animationDelay = `${i * 0.05}s`;
+
+            const topicsHtml = page.topics.length === 0
+                ? `<div class="empty-state">No topics yet</div>`
+                : page.topics.map(t => renderTopic(page.id, t)).join('');
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <div class="card-page-info">
+                        <div class="card-page-name">${esc(page.name)}</div>
+                        <div class="card-page-meta">
+                            <span class="meta-badge">${page.topics.length} topic${page.topics.length !== 1 ? 's' : ''}</span>
+                            <span class="meta-sep">·</span>
+                            <span class="meta-badge">${(page.displayTime/1000).toFixed(1)}s</span>
+                        </div>
+                    </div>
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="editPage('${page.id}')" title="Edit page">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        <button class="card-btn danger" onclick="deletePage('${page.id}')" title="Delete page">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    ${topicsHtml}
+                    <button class="add-topic-btn" onclick="openTopicModal('${page.id}')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Topic
+                    </button>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        // Add Page card
+        const addCard = document.createElement('div');
+        addCard.className = 'add-page-card';
+        addCard.onclick = () => openPageModal();
+        addCard.innerHTML = `
+            <div class="add-page-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+            </div>
+            <span>New Display Page</span>
+        `;
+        grid.appendChild(addCard);
+    }
+
+    function renderTopic(pageId, t) {
+        const dispUnit = currentUseFahrenheit ? 'F' : 'C';
+        const hasData = t.value > -100 && t.value < 200;
+        const valueHtml = hasData
+            ? `<span class="topic-value">${t.value.toFixed(1)}<span style="font-size:11px; opacity:0.6">°${dispUnit}</span></span>`
+            : `<span class="topic-value no-data">—</span>`;
+
+        return `
+            <div class="topic-item">
+                <div class="topic-info">
+                    <div class="topic-name">${esc(t.name)}</div>
+                    <div class="topic-path" title="${esc(t.topic)}">${esc(t.topic)}</div>
+                </div>
+                <div class="topic-right">
+                    ${valueHtml}
+                    <span class="topic-unit-badge">in: °${t.unit || 'C'}</span>
+                    <div class="topic-actions">
+                        <button class="topic-btn" onclick="editTopic('${pageId}', '${t.id}')" title="Edit">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        <button class="topic-btn danger" onclick="deleteTopic('${pageId}', '${t.id}')" title="Delete">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // ─── Page Modal ───
+    function openPageModal(editId = null) {
+        document.getElementById('pageModalTitle').textContent = editId ? 'Edit Page' : 'New Page';
+        document.getElementById('pageId').value = editId || '';
+        if (editId) {
+            const page = pagesData.find(p => p.id === editId);
+            if (page) {
+                document.getElementById('pageName').value = page.name;
+                document.getElementById('pageDisplayTime').value = page.displayTime;
+            }
+        } else {
+            document.getElementById('pageName').value = '';
+            document.getElementById('pageDisplayTime').value = '5000';
+        }
+        document.getElementById('pageModal').classList.add('visible');
+        setTimeout(() => document.getElementById('pageName').focus(), 100);
+    }
+
+    function closePageModal() { document.getElementById('pageModal').classList.remove('visible'); }
+
+    async function savePage() {
+        const pageId = document.getElementById('pageId').value;
+        const name = document.getElementById('pageName').value.trim();
+        const displayTime = parseInt(document.getElementById('pageDisplayTime').value);
+        if (!name) { toast('Please enter a page name', 'error'); return; }
+
+        const method = pageId ? 'PUT' : 'POST';
+        const data = pageId ? { id: pageId, name, displayTime } : { name, displayTime };
+
+        try {
+            await fetch('/api/pages', {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            closePageModal();
+            await loadPages();
+            toast(pageId ? 'Page updated' : 'Page created', 'success');
+        } catch (e) { toast('Error saving page', 'error'); }
+    }
+
+    function editPage(pageId) { openPageModal(pageId); }
+
+    async function deletePage(pageId) {
+        if (!confirm('Delete this page and all its topics?')) return;
+        try {
+            await fetch(`/api/pages?id=${pageId}`, { method: 'DELETE' });
+            await loadPages();
+            toast('Page deleted', 'success');
+        } catch (e) { toast('Error deleting page', 'error'); }
+    }
+
+    // ─── Topic Modal ───
+    function openTopicModal(pageId, topicId = null) {
+        document.getElementById('topicPageId').value = pageId;
+        document.getElementById('topicModalTitle').textContent = topicId ? 'Edit Topic' : 'Add Topic';
+        if (topicId) {
+            const page = pagesData.find(p => p.id === pageId);
+            const t = page?.topics.find(t => t.id === topicId);
+            if (t) {
+                document.getElementById('topicId').value = t.id;
+                document.getElementById('topicName').value = t.name;
+                document.getElementById('topicPath').value = t.topic;
+                document.getElementById('topicUnit').value = t.unit || 'C';
+            }
+        } else {
+            document.getElementById('topicId').value = '';
+            document.getElementById('topicName').value = '';
+            document.getElementById('topicPath').value = '';
+            document.getElementById('topicUnit').value = 'C';
+        }
+        document.getElementById('topicModal').classList.add('visible');
+        setTimeout(() => document.getElementById('topicName').focus(), 100);
+    }
+
+    function closeTopicModal() { document.getElementById('topicModal').classList.remove('visible'); }
+    function editTopic(pageId, topicId) { openTopicModal(pageId, topicId); }
+
+    async function saveTopic() {
+        const pageId = document.getElementById('topicPageId').value;
+        const topicId = document.getElementById('topicId').value;
+        const name = document.getElementById('topicName').value.trim();
+        const topic = document.getElementById('topicPath').value.trim();
+        const unit = document.getElementById('topicUnit').value;
+
+        if (!name || !topic) { toast('Fill in all fields', 'error'); return; }
+
+        const url = topicId ? '/api/pages/edit-topic' : '/api/pages/add-topic';
+        const data = { pageId, name, topic, unit };
+        if (topicId) data.topicId = topicId;
+
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error();
+            closeTopicModal();
+            await loadPages();
+            toast(topicId ? 'Topic updated' : 'Topic added', 'success');
+        } catch (e) { toast('Error saving topic', 'error'); }
+    }
+
+    async function deleteTopic(pageId, topicId) {
+        if (!confirm('Delete this topic?')) return;
+        try {
+            await fetch(`/api/pages/delete-topic?pageId=${pageId}&topicId=${topicId}`, { method: 'DELETE' });
+            await loadPages();
+            toast('Topic deleted', 'success');
+        } catch (e) { toast('Error deleting topic', 'error'); }
+    }
+
+    // ─── Settings ───
+    async function setUnit(unit) {
+        const useFahrenheit = unit === 'F';
+        try {
+            await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ useFahrenheit })
+            });
+            currentUseFahrenheit = useFahrenheit;
+            updateUnitUI();
+            await loadPages();
+        } catch (e) { toast('Error updating unit', 'error'); }
+    }
+
+    async function reloadConfig() {
+        const btn = document.getElementById('reloadBtn');
+        btn.classList.add('spinning');
+        try {
+            await fetch('/api/reload', { method: 'POST' });
+            await Promise.all([loadPages(), loadSettings()]);
+            toast('Config reloaded', 'success');
+        } catch (e) { toast('Reload failed', 'error'); }
+        btn.classList.remove('spinning');
+    }
+
+    // ─── Toast ───
+    function toast(msg, type = 'success') {
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        document.getElementById('toastContainer').appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+    }
+
+    // ─── Utils ───
+    function esc(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+    }
+
+    // Close modals on overlay click
+    document.getElementById('pageModal').addEventListener('click', e => { if (e.target === e.currentTarget) closePageModal(); });
+    document.getElementById('topicModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeTopicModal(); });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { closePageModal(); closeTopicModal(); }
+    });
+</script>
+</body>
+</html>
